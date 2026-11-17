@@ -25,4 +25,10 @@ class Department extends Model
     {
         return $this->belongsTo(Employee::class, 'manager_id');
     }
+
+    public function employees(): HasMany
+    {
+        return $this->hasMany(Employee::class, 'department_id');
+    }
+
 }

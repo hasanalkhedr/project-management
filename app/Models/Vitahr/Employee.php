@@ -70,4 +70,12 @@ class Employee extends Model
 {
     return $this->hasMany(AttendanceEvent::class);
 }
+
+    /**
+     * Local HR employee record linked to this Vitahr employee
+     */
+    public function localEmployee(): HasOne
+    {
+        return $this->hasOne(\App\Models\Employee::class, 'vitahr_employee_id');
+    }
 }

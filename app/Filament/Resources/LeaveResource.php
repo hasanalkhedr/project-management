@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Builder;
 
 class LeaveResource extends Resource
 {
-    protected static bool $shouldRegisterNavigation = false;
     protected static ?string $model = Leave::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
@@ -36,7 +35,7 @@ class LeaveResource extends Resource
                     ->schema([
                         Forms\Components\Select::make('employee_id')
                             ->label('الموظف')
-                            ->relationship('employee', 'emp_name')
+                            ->relationship('employee', 'name_ar')
                             ->searchable()
                             ->preload()
                             ->required()
@@ -119,11 +118,11 @@ class LeaveResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('employee.emp_name')
+                Tables\Columns\TextColumn::make('employee.name_ar')
                     ->label('الموظف')
                     ->searchable()
                     ->sortable()
-                    ->description(fn (Leave $record): string => $record->employee->emp_name ?? ''),
+                    ->description(fn (Leave $record): string => $record->employee->name_ar ?? ''),
 
                 Tables\Columns\TextColumn::make('leave_type')
                     ->label('نوع الإجازة')
@@ -175,7 +174,7 @@ class LeaveResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('employee')
                     ->label('الموظف')
-                    ->relationship('employee', 'emp_name')
+                    ->relationship('employee', 'name_ar')
                     ->searchable()
                     ->preload(),
 

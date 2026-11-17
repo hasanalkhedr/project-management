@@ -15,7 +15,6 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class JobTitleResource extends Resource
 {
-    protected static bool $shouldRegisterNavigation = false;
     protected static ?string $model = JobTitle::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-briefcase';
@@ -28,7 +27,7 @@ class JobTitleResource extends Resource
 
     protected static ?string $navigationGroup = 'إدارة الموارد البشرية';
 
-    protected static ?int $navigationSort = 23;
+    protected static ?int $navigationSort = 11;
 
     public static function form(Form $form): Form
     {
@@ -64,6 +63,7 @@ class JobTitleResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->withCount('employees'))
             ->columns([
                 Tables\Columns\TextColumn::make('name_ar')
                     ->label('المسمى (عربي)')
@@ -84,8 +84,9 @@ class JobTitleResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('employees_count')
                     ->label('عدد الموظفين')
-                    ->counts('employees')
-                    ->sortable(),
+                    ->sortable()
+                    ->badge()
+                    ->color('primary'),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('تاريخ الإنشاء')
                     ->dateTime('d/m/Y H:i')

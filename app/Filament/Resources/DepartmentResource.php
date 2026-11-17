@@ -19,7 +19,6 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use App\Filament\Resources\DepartmentResource\Pages;
 class DepartmentResource extends Resource
 {
-    protected static bool $shouldRegisterNavigation = false;
     protected static ?string $model = Department::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-building-office';
@@ -32,7 +31,7 @@ class DepartmentResource extends Resource
 
     protected static ?string $navigationGroup = 'إدارة الموارد البشرية';
 
-    protected static ?int $navigationSort = 22;
+    protected static ?int $navigationSort = 10;
 
     public static function form(Form $form): Form
     {
@@ -68,6 +67,7 @@ class DepartmentResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->withCount('employees'))
             ->columns([
                 Tables\Columns\TextColumn::make('name_ar')
                     ->label('الاسم (عربي)')
@@ -89,8 +89,9 @@ class DepartmentResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('employees_count')
                     ->label('عدد الموظفين')
-                    ->counts('employees')
-                    ->sortable(),
+                    ->sortable()
+                    ->badge()
+                    ->color('primary'),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('تاريخ الإنشاء')
                     ->dateTime('d/m/Y H:i')
@@ -104,12 +105,12 @@ class DepartmentResource extends Resource
                 Tables\Actions\ActionGroup::make([
                     Tables\Actions\ViewAction::make(),
                     Tables\Actions\EditAction::make(),
-                    Tables\Actions\Action::make('record_attendance')
-                        ->label('تسجيل حضور القسم')
-                        ->icon('heroicon-o-clock')
-                        ->color('primary')
-                        ->url(fn ($record) => AttendanceResource::getUrl('bulk', ['department_id' => $record->id])),
-                    ExportDepartmentAttendanceToPdfAction::make(),
+                    // Tables\Actions\Action::make('record_attendance')
+                    //     ->label('تسجيل حضور القسم')
+                    //     ->icon('heroicon-o-clock')
+                    //     ->color('primary')
+                    //     ->url(fn ($record) => AttendanceResource::getUrl('bulk', ['department_id' => $record->id])),
+                    // ExportDepartmentAttendanceToPdfAction::make(),
                     Tables\Actions\DeleteAction::make(),
                 ])->label('الإجراءات')
                 ->icon('heroicon-o-ellipsis-horizontal')

@@ -116,24 +116,11 @@ class ProjectResource extends Resource
                     ->color('success')
                     ->icon('heroicon-o-chart-bar')
                     ->url(fn(Project $record): string => ProjectReports::getUrl(['record' => $record])),
-
-                // //Add Expense Action
-                // Tables\Actions\Action::make('addExpense')
-                //     ->translateLabel()
-                //     ->color('danger')
-                //     ->icon('heroicon-o-banknotes')
-                //     ->url(fn(Project $record): string => route('filament.admin.resources.expenses.create', [
-                //         'project_id' => $record->id
-                //     ])),
-
-                // // Add Payment Action
-                // Tables\Actions\Action::make('addPayment')
-                //     ->translateLabel()
-                //     ->color('primary')
-                //     ->icon('heroicon-o-credit-card')
-                //     ->url(fn(Project $record): string => route('filament.admin.resources.payments.create', [
-                //         'project_id' => $record->id
-                //     ])),
+                Tables\Actions\Action::make('materials_report')
+                    ->label('تقرير المواد')
+                    ->color('warning')
+                    ->icon('heroicon-o-cube')
+                    ->url(fn(Project $record): string => Pages\ProjectMaterialsReport::getUrl(['record' => $record])),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -245,6 +232,7 @@ class ProjectResource extends Resource
             'create' => Pages\CreateProject::route('/create'),
             'edit' => Pages\EditProject::route('/{record}/edit'),
             'reports' => Pages\ProjectReports::route('/{record}/reports'),
+            'materials_report' => Pages\ProjectMaterialsReport::route('/{record}/materials-report'),
             'view' => Pages\ViewProject::route('/{record}'),
         ];
     }

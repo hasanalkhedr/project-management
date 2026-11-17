@@ -62,12 +62,21 @@ class ProjectReports extends Page implements HasTable
             ->pluck('name', 'id')
             ->prepend(__('All Currencies'), 'all');
 
+        $materialOptions = \App\Models\Material::query()
+            ->whereHas('expenseMaterials.expense', fn($q) => $q->where('project_id', $this->record->id))
+            ->pluck('name_ar', 'id')
+            ->prepend(__('All Materials'), 'all');
+
         return $form
             ->schema([
                 Select::make('currency_id')
                     ->label(__('Select Currency'))
                     ->options($currencyOptions)
                     ->required()
+                    ->default('all'),
+                Select::make('material_id')
+                    ->label('المادة')
+                    ->options($materialOptions)
                     ->default('all'),
                 Select::make('report_type')
                     ->label(__('Report Type'))
@@ -85,7 +94,7 @@ class ProjectReports extends Page implements HasTable
                     ->label(__('To Date'))
                     ->required(),
             ])
-            ->columns(2)
+            ->columns(3)
             ->statePath('data');
     }
     protected function getTableQuery()
@@ -99,13 +108,18 @@ class ProjectReports extends Page implements HasTable
                 fn($q) => $q->where('currency_id', $this->data['currency_id'])
             )
             ->when(
+                ($this->data['material_id'] ?? null) && $this->data['material_id'] !== 'all',
+                fn($q) => $q->whereHas('materials', fn($mq) => $mq->where('material_id', $this->data['material_id']))
+            )
+            ->when(
                 ($this->data['report_type'] ?? 'both') === 'payments',
                 fn($q) => $q->whereRaw('1 = 0') // Exclude expenses if only payments selected
             )
             ->leftJoin('suppliers', 'expenses.supplier_id', '=', 'suppliers.id')
             ->selectRaw("expenses.id, expenses.date, expenses.description, expenses.amount, expenses.currency_id,
                  COALESCE(suppliers.name, expenses.supplier) as supplier,
-                 expenses.invoice_number, '" . __('Expense') . "' as type");
+                 expenses.invoice_number, expenses.is_purchase_invoice, '" . __('Expense') . "' as type")
+            ->with('materials.material');
         $payments = Payment::query()
             ->where('project_id', $this->record->id)
             ->when($this->data['start_date'] ?? null, fn($q, $date) => $q->where('date', '>=', $date))
@@ -118,7 +132,7 @@ class ProjectReports extends Page implements HasTable
                 ($this->data['report_type'] ?? 'both') === 'expenses',
                 fn($q) => $q->whereRaw('1 = 0') // Exclude payments if only expenses selected
             )
-            ->selectRaw("id, date, description, amount, currency_id, payment_method as supplier, reference as invoice_number, '" . __('Payment') . "' as type");
+            ->selectRaw("id, date, description, amount, currency_id, payment_method as supplier, reference as invoice_number, '" . __('true') . "' as is_purchase_invoice, '". __('Payment') . "' as type");
 
         $combined = $expenses->unionAll($payments);
 
@@ -155,6 +169,18 @@ class ProjectReports extends Page implements HasTable
             Tables\Columns\TextColumn::make('currency.code')
                 ->translateLabel()
                 ->label('Currency'),
+            Tables\Columns\TextColumn::make('materials')
+                ->label('المواد')
+                ->formatStateUsing(function ($record) {
+                    if (!$record->is_purchase_invoice || !$record->materials) {
+                        return '-';
+                    }
+                    return $record->materials->map(function($material) {
+                        return $material->material->name_ar . ' (' . $material->quantity . ' ' . $material->unit . ')';
+                    })->implode(', ');
+                })
+                ->limit(50)
+                ->toggleable(),
         ];
     }
     protected function getTableDefaultSortColumn(): ?string
@@ -187,7 +213,11 @@ class ProjectReports extends Page implements HasTable
                     ($this->data['currency_id'] ?? null) && $this->data['currency_id'] !== 'all',
                     fn($q) => $q->where('currency_id', $this->data['currency_id'])
                 )
-                ->with('currency')
+                ->when(
+                    ($this->data['material_id'] ?? null) && $this->data['material_id'] !== 'all',
+                    fn($q) => $q->whereHas('materials', fn($mq) => $mq->where('material_id', $this->data['material_id']))
+                )
+                ->with(['currency', 'materials.material'])
                 ->get()
                 ->groupBy('currency.code');
         }
@@ -227,12 +257,32 @@ class ProjectReports extends Page implements HasTable
             ];
         }
 
+        // Calculate materials summary
+        $materialsSummary = collect();
+        if ($reportType === 'both' || $reportType === 'expenses') {
+            $materialsSummary = $expensesByCurrency->flatten()
+                ->filter(fn($expense) => $expense->is_purchase_invoice)
+                ->flatMap(fn($expense) => $expense->materials)
+                ->groupBy('material_id')
+                ->map(function($materials) {
+                    $material = $materials->first()->material;
+                    return [
+                        'material' => $material,
+                        'total_quantity' => $materials->sum('quantity'),
+                        'total_amount' => $materials->sum('total_price'),
+                        'unit' => $materials->first()->unit,
+                    ];
+                })
+                ->sortBy('material.name_ar');
+        }
+
         return [
             'by_currency' => $currencySummaries,
             'total_expenses' => $expensesByCurrency->flatten()->sum('amount'),
             'total_payments' => $paymentsByCurrency->flatten()->sum('amount'),
             'total_profit' => $paymentsByCurrency->flatten()->sum('amount') - $expensesByCurrency->flatten()->sum('amount'),
-            'report_type' => $reportType
+            'report_type' => $reportType,
+            'materials_summary' => $materialsSummary,
         ];
     }
     public function exportToPdf(): StreamedResponse
@@ -241,6 +291,11 @@ class ProjectReports extends Page implements HasTable
         $selectedCurrency = null;
         if (($this->data['currency_id'] ?? null) && $this->data['currency_id'] !== 'all') {
             $selectedCurrency = \App\Models\Currency::find($this->data['currency_id']);
+        }
+
+        $selectedMaterial = null;
+        if (($this->data['material_id'] ?? null) && $this->data['material_id'] !== 'all') {
+            $selectedMaterial = \App\Models\Material::find($this->data['material_id']);
         }
 
         $reportType = $this->data['report_type'] ?? 'both';
@@ -264,9 +319,10 @@ class ProjectReports extends Page implements HasTable
 
         $filename .= ($selectedCurrency ? "بال{$selectedCurrency->name} - " :
             "بكل العملات - ") .
+            ($selectedMaterial ? "للمادة {$selectedMaterial->name_ar} - " : "") .
             $this->record->name . ' - ' . now()->format('Y-m-d') . '.pdf';
 
-        return new StreamedResponse(function () use ($selectedCurrency, $reportType) {
+        return new StreamedResponse(function () use ($selectedCurrency, $selectedMaterial, $reportType) {
             $summary = $this->getSummary();
 
             $data = [
@@ -274,11 +330,13 @@ class ProjectReports extends Page implements HasTable
                 'start_date' => $this->data['start_date'] ?? null,
                 'end_date' => $this->data['end_date'] ?? null,
                 'currency_filter' => $selectedCurrency ? $selectedCurrency->name : __('All Currencies'),
+                'material_filter' => $selectedMaterial ? $selectedMaterial->name_ar : __('All Materials'),
                 'report_type' => $reportType,
                 'by_currency' => $summary['by_currency'],
                 'total_expenses' => $summary['total_expenses'],
                 'total_payments' => $summary['total_payments'],
                 'total_profit' => $summary['total_profit'],
+                'materials_summary' => $summary['materials_summary'],
                 'transactions' => $this->getTableQuery()->get(),
                 'logo' => 'file://' . public_path('images/alr-logo-reports.png'),
                 'stamp' => 'file://' . public_path('images/stamp.png'),
@@ -339,7 +397,7 @@ $mpdf->SetHTMLFooter($footerContent);
         $expenses = $this->record->expenses()
             ->when($this->data['start_date'] ?? null, fn($q, $date) => $q->where('date', '>=', $date))
             ->when($this->data['end_date'] ?? null, fn($q, $date) => $q->where('date', '<=', $date))
-            ->with('currency')
+            ->with(['currency', 'materials.material'])
             ->get()
             ->groupBy('currency.code');
 

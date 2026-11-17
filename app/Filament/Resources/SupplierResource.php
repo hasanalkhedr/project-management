@@ -161,18 +161,19 @@ class SupplierResource extends Resource
                         }
                         $record->forceDelete();
                     }),
-                Tables\Actions\Action::make('reports')  // Note: Tables\Actions\Action
+                Tables\Actions\Action::make('reports')
                     ->translateLabel()
                     ->color('success')
                     ->icon('heroicon-o-chart-bar')
                     ->url(fn(Supplier $record): string => SupplierReport::getUrl(['record' => $record])),
-
+                Tables\Actions\Action::make('materials_report')
+                    ->label('تقرير المواد')
+                    ->color('warning')
+                    ->icon('heroicon-o-cube')
+                    ->url(fn(Supplier $record): string => Pages\SupplierMaterialsReport::getUrl(['record' => $record])),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    // Tables\Actions\DeleteBulkAction::make(),
-                    // Tables\Actions\RestoreBulkAction::make(),
-                    // Tables\Actions\ForceDeleteBulkAction::make(),
                 ]),
             ]);
     }
@@ -180,8 +181,6 @@ class SupplierResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //RelationManagers\ExpensesRelationManager::class,
-            //RelationManagers\ProjectsRelationManager::class,
         ];
     }
 
@@ -189,9 +188,8 @@ class SupplierResource extends Resource
     {
         return [
             'index' => Pages\ListSuppliers::route('/'),
-            //'create' => Pages\CreateSupplier::route('/create'),
-            //'edit' => Pages\EditSupplier::route('/{record}/edit'),
             'reports' => Pages\SupplierReport::route('/{record}/reports'),
+            'materials_report' => Pages\SupplierMaterialsReport::route('/{record}/materials-report'),
         ];
     }
 

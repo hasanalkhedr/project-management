@@ -151,6 +151,33 @@
     <div class="project-name">المشروع: {{ $project_filter->name }}</div>
 @endif
 
+    <!-- Materials Summary -->
+    @if (isset($materials_summary) && $materials_summary->count() > 0)
+        <h3 style="text-align: center; margin: 20px 0 10px 0;">ملخص المواد المشتراة</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+            <thead>
+                <tr style="background-color: #f2f2f2;">
+                    <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">المادة</th>
+                    <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">الكود</th>
+                    <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">إجمالي الكمية</th>
+                    <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">الوحدة</th>
+                    <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">إجمالي المبلغ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($materials_summary as $materialSummary)
+                    <tr>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">{{ $materialSummary['material']->name_ar }}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">{{ $materialSummary['material']->code }}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">{{ number_format($materialSummary['total_quantity'], 2) }}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">{{ $materialSummary['unit'] }}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center; color: #10b981;">{{ number_format($materialSummary['total_amount'], 2) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+
 
     <!-- Summary Section -->
 <div class="summary-section">

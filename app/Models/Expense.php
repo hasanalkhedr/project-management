@@ -18,9 +18,11 @@ class Expense extends Model
         'supplier',
         'supplier_id',
         'category',
+        'is_purchase_invoice',
     ];
     protected $casts = [
-        'date' => 'date'
+        'date' => 'date',
+        'is_purchase_invoice' => 'boolean',
     ];
 
     public function project()
@@ -36,5 +38,10 @@ class Expense extends Model
     public function currency()
     {
         return $this->belongsTo(Currency::class);
+    }
+
+    public function materials()
+    {
+        return $this->hasMany(ExpenseMaterial::class);
     }
 }

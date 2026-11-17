@@ -68,6 +68,11 @@ class SupplierReport extends Page implements HasTable
             ->pluck('name', 'id')
             ->prepend(__('All Projects'), 'all');
 
+        $materialOptions = \App\Models\Material::query()
+            ->whereHas('expenseMaterials.expense', fn($q) => $q->where('supplier_id', $this->record->id))
+            ->pluck('name_ar', 'id')
+            ->prepend(__('All Materials'), 'all');
+
         return $form
             ->schema([
                 Select::make('currency_id')
@@ -82,6 +87,11 @@ class SupplierReport extends Page implements HasTable
                     ->required()
                     ->default('all'),
 
+                Select::make('material_id')
+                    ->label('المادة')
+                    ->options($materialOptions)
+                    ->default('all'),
+
                 DatePicker::make('start_date')
                     ->label(__('From Date'))
                     ->required(),
@@ -90,7 +100,7 @@ class SupplierReport extends Page implements HasTable
                     ->label(__('To Date'))
                     ->required(),
             ])
-            ->columns(2)
+            ->columns(3)
             ->statePath('data');
     }
 
@@ -108,7 +118,11 @@ class SupplierReport extends Page implements HasTable
                 ($this->data['project_id'] ?? null) && $this->data['project_id'] !== 'all',
                 fn($q) => $q->where('project_id', $this->data['project_id'])
             )
-            ->with('currency')
+            ->when(
+                ($this->data['material_id'] ?? null) && $this->data['material_id'] !== 'all',
+                fn($q) => $q->whereHas('materials', fn($mq) => $mq->where('material_id', $this->data['material_id']))
+            )
+            ->with(['currency', 'materials.material', 'project'])
             ->orderBy('date', 'desc');
     }
 
@@ -135,6 +149,19 @@ class SupplierReport extends Page implements HasTable
             Tables\Columns\TextColumn::make('currency.code')
                 ->translateLabel()
                 ->label('Currency'),
+
+            Tables\Columns\TextColumn::make('materials')
+                ->label('المواد')
+                ->formatStateUsing(function ($record) {
+                    if (!$record->is_purchase_invoice || !$record->materials) {
+                        return '-';
+                    }
+                    return $record->materials->map(function($material) {
+                        return $material->material->name_ar . ' (' . $material->quantity . ' ' . $material->unit . ')';
+                    })->implode(', ');
+                })
+                ->limit(50)
+                ->toggleable(),
 
             Tables\Columns\TextColumn::make('payment_method')
                 ->translateLabel()
@@ -164,7 +191,11 @@ class SupplierReport extends Page implements HasTable
                 ($this->data['project_id'] ?? null) && $this->data['project_id'] !== 'all',
                 fn($q) => $q->where('project_id', $this->data['project_id'])
             )
-            ->with(['currency', 'project']);
+            ->when(
+                ($this->data['material_id'] ?? null) && $this->data['material_id'] !== 'all',
+                fn($q) => $q->whereHas('materials', fn($mq) => $mq->where('material_id', $this->data['material_id']))
+            )
+            ->with(['currency', 'project', 'materials.material']);
 
         // Get all suppliers once (for both summaries)
         $expenses = $query->get();
@@ -190,9 +221,27 @@ class SupplierReport extends Page implements HasTable
                 $projectSummaries[$projectName][$currencyCode] = $expenses->sum('amount');
             }
         }
+
+        // Calculate materials summary
+        $materialsSummary = $expenses
+            ->filter(fn($expense) => $expense->is_purchase_invoice)
+            ->flatMap(fn($expense) => $expense->materials)
+            ->groupBy('material_id')
+            ->map(function($materials) {
+                $material = $materials->first()->material;
+                return [
+                    'material' => $material,
+                    'total_quantity' => $materials->sum('quantity'),
+                    'total_amount' => $materials->sum('total_price'),
+                    'unit' => $materials->first()->unit,
+                ];
+            })
+            ->sortBy('material.name_ar');
+
         return [
             'by_currency' => $currencySummaries,
             'by_project' => $projectSummaries,
+            'materials_summary' => $materialsSummary,
         ];
     }
     public function exportToPdf(): StreamedResponse
@@ -211,13 +260,19 @@ class SupplierReport extends Page implements HasTable
             $selectedProject = Project::find($this->data['project_id']); // Fixed: Changed from Currency to Project
         }
 
+        $selectedMaterial = null;
+        if (($this->data['material_id'] ?? null) && $this->data['material_id'] !== 'all') {
+            $selectedMaterial = \App\Models\Material::find($this->data['material_id']);
+        }
+
         $filename = "كشف حساب المورّد ".$this->record->name.' ';
         $filename .= ($selectedProject ? "للمشروع {$selectedProject->name} - " : " ");
         $filename .= ($selectedCurrency ? "بال{$selectedCurrency->name} - " : "بكل العملات ");
+        $filename .= ($selectedMaterial ? "للمادة {$selectedMaterial->name_ar} - " : "");
         $report_title = "كشف حساب المورّد ".$this->record->name.' '.($selectedCurrency ? "بال{$selectedCurrency->name} " : "بكل العملات ");
         $filename .= '.pdf';
 
-        return new StreamedResponse(function () use ($selectedCurrency, $selectedProject, $report_title) {
+        return new StreamedResponse(function () use ($selectedCurrency, $selectedProject, $selectedMaterial, $report_title) {
             $summary = $this->getSummary();
             $expenses = $this->getTableQuery()->get();
 
@@ -226,8 +281,10 @@ class SupplierReport extends Page implements HasTable
                 'end_date' => $this->data['end_date'] ?? null,
                 'currency_filter' => $selectedCurrency ? $selectedCurrency->name : __('All Currencies'),
                 'project_filter' => $selectedProject ? $selectedProject : __('All Projects'),
+                'material_filter' => $selectedMaterial ? $selectedMaterial->name_ar : __('All Materials'),
                 'by_currency' => $summary['by_currency'],
                 'by_project' => $summary['by_project'], // Add project summary data
+                'materials_summary' => $summary['materials_summary'],
                 'expenses' => $expenses,
                 'logo' => 'file://' . public_path('images/alr-logo-reports.png'),
                 'stamp' => 'file://' . public_path('images/stamp.png'),

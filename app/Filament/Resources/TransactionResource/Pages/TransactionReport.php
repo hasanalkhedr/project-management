@@ -12,7 +12,6 @@ use Filament\Resources\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Illuminate\Support\Number;
 use Mpdf\Config\ConfigVariables;
 use Mpdf\Config\FontVariables;
 use Mpdf\Mpdf;
@@ -55,12 +54,21 @@ class TransactionReport extends Page implements HasTable
             ->pluck('name', 'id')
             ->prepend(__('All Currencies'), 'all');
 
+        $materialOptions = \App\Models\Material::query()
+            ->pluck('name_ar', 'id')
+            ->prepend(__('All Materials'), 'all');
+
         return $form
             ->schema([
                 Select::make('currency_id')
                     ->label(__('Select Currency'))
                     ->options($currencyOptions)
                     ->required()
+                    ->default('all'),
+
+                Select::make('material_id')
+                    ->label('المادة')
+                    ->options($materialOptions)
                     ->default('all'),
 
                 Select::make('report_type')
@@ -81,7 +89,7 @@ class TransactionReport extends Page implements HasTable
                     ->label(__('To Date'))
                     ->required(),
             ])
-            ->columns(2)
+            ->columns(3)
             ->statePath('data');
     }
 
@@ -97,6 +105,10 @@ class TransactionReport extends Page implements HasTable
             ->when(
                 ($this->data['report_type'] ?? 'both') !== 'both',
                 fn($q) => $q->where('type', $this->data['report_type'])
+            )
+            ->when(
+                ($this->data['material_id'] ?? null) && $this->data['material_id'] !== 'all',
+                fn($q) => $q->whereHas('expense.materials', fn($mq) => $mq->where('material_id', $this->data['material_id']))
             )
             ->with('currency')
             ->orderBy('date', 'desc');
@@ -157,6 +169,10 @@ class TransactionReport extends Page implements HasTable
                 ($this->data['currency_id'] ?? null) && $this->data['currency_id'] !== 'all',
                 fn($q) => $q->where('currency_id', $this->data['currency_id'])
             )
+            ->when(
+                ($this->data['material_id'] ?? null) && $this->data['material_id'] !== 'all',
+                fn($q) => $q->whereHas('expense.materials', fn($mq) => $mq->where('material_id', $this->data['material_id']))
+            )
             ->with('currency')
             ->get()
             ->groupBy('currency.code');
@@ -192,6 +208,11 @@ class TransactionReport extends Page implements HasTable
             $selectedCurrency = Currency::find($this->data['currency_id']);
         }
 
+        $selectedMaterial = null;
+        if (($this->data['material_id'] ?? null) && $this->data['material_id'] !== 'all') {
+            $selectedMaterial = \App\Models\Material::find($this->data['material_id']);
+        }
+
         $reportType = $this->data['report_type'] ?? 'both';
 
         $filename = "كشف حساب ";
@@ -207,15 +228,16 @@ class TransactionReport extends Page implements HasTable
                 break;
         }
         $filename .= ($selectedCurrency ? "بال{$selectedCurrency->name} - " :
-            "بكل العملات - ") . ' - ' . now()->format('Y-m-d') . '.pdf';
+            "بكل العملات - ") . ($selectedMaterial ? "للمادة {$selectedMaterial->name_ar} - " : "") . ' - ' . now()->format('Y-m-d') . '.pdf';
 
-        return new StreamedResponse(function () use ($selectedCurrency, $reportType) {
+        return new StreamedResponse(function () use ($selectedCurrency, $selectedMaterial, $reportType) {
             $summary = $this->getSummary();
             $transactions = $this->getTableQuery()->get();
             $data = [
                 'start_date' => $this->data['start_date'] ?? null,
                 'end_date' => $this->data['end_date'] ?? null,
                 'currency_filter' => $selectedCurrency ? $selectedCurrency->name : __('All Currencies'),
+                'material_filter' => $selectedMaterial ? $selectedMaterial->name_ar : __('All Materials'),
                 'report_type' => $reportType,
                 'by_currency' => $summary['by_currency'],
                 'total_expenses' => $summary['total_expenses'],

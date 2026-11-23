@@ -49,7 +49,18 @@ class EditRole extends EditRecord
             ]));
         });
 
-        $this->record->syncPermissions($permissionModels);
+        // Preserve custom permissions not managed by the shield form
+        // (e.g. 'manage employees' which has no checkbox in the form)
+        $managedPattern = '/^(view|view_any|create|update|delete|delete_any|restore|force_delete|replicate|reorder)_/';
+        $hiddenPermissions = $this->record->permissions()
+            ->get()
+            ->reject(fn ($p) => preg_match($managedPattern, $p->name))
+            ->map(fn ($p) => Utils::getPermissionModel()::firstOrCreate([
+                'name' => $p->name,
+                'guard_name' => $p->guard_name ?: $this->data['guard_name'],
+            ]));
+
+        $this->record->syncPermissions($permissionModels->merge($hiddenPermissions));
     }
 
     protected function getRedirectUrl(): string

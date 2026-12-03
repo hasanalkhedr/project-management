@@ -235,15 +235,9 @@
             <thead>
                 <tr style="background-color: #f2f2f2;">
                     <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">العملة</th>
-                    @if ($report_type !== 'payments')
                         <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">النفقات</th>
-                    @endif
-                    @if ($report_type !== 'expenses')
                         <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">الدفعات</th>
-                    @endif
-                    @if ($report_type === 'both')
                         <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">الرصيد (+ربح/-خسارة)</th>
-                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -251,23 +245,17 @@
                     <tr>
                         <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">{{ $currencyCode }}
                         </td>
-                        @if ($report_type !== 'payments')
                             <td style="padding: 8px; border: 1px solid #ddd; text-align: center; color: #ef4444;">
                                 {{ number_format($currencyData['expenses'], 2) }}
                             </td>
-                        @endif
-                        @if ($report_type !== 'expenses')
                             <td style="padding: 8px; border: 1px solid #ddd; text-align: center; color: #10b981;">
                                 {{ number_format($currencyData['payments'], 2) }}
                             </td>
-                        @endif
-                        @if ($report_type === 'both')
                             <td
                                 style="padding: 8px; border: 1px solid #ddd; text-align: center;
                     color: {{ $currencyData['profit'] >= 0 ? '#10b981' : '#ef4444' }};">
                                 {{ number_format($currencyData['profit'], 2) }}
                             </td>
-                        @endif
                     </tr>
                 @endforeach
             </tbody>

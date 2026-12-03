@@ -137,6 +137,7 @@ public function getHeading(): string
                 DB::raw("DATE_FORMAT(date, '%b %d') as date_formatted"),
                 DB::raw("COALESCE(SUM(amount), 0) as total")
             )
+            ->whereNull('deleted_at')
             ->where('currency_id', $currency->id)
             ->where('date', '>=', now()->subDays(30))
             ->groupBy('date_formatted')

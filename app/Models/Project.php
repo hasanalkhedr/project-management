@@ -16,6 +16,22 @@ class Project extends Model
         'end_date',
         'status',
     ];
+    protected static function booted(): void
+    {
+        // Safety net: the DB cascade would hard-delete related financial records (including trashed ones)
+        static::deleting(fn (Project $project) => ! $project->hasFinancialRecords());
+    }
+
+    /**
+     * Whether the project has any expenses, payments or profits (including soft-deleted ones).
+     */
+    public function hasFinancialRecords(): bool
+    {
+        return $this->expenses()->withTrashed()->exists()
+            || $this->payments()->withTrashed()->exists()
+            || $this->profits()->withTrashed()->exists();
+    }
+
     public function client()
     {
         return $this->belongsTo(Client::class);

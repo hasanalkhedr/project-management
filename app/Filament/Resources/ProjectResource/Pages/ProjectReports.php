@@ -52,11 +52,13 @@ class ProjectReports extends Page implements HasTable
             ->whereIn('id', function ($query) {
                 $query->select('currency_id')
                     ->from('expenses')
+                    ->whereNull('deleted_at')
                     ->where('project_id', $this->record->id);
             })
             ->orWhereIn('id', function ($query) {
                 $query->select('currency_id')
                     ->from('payments')
+                    ->whereNull('deleted_at')
                     ->where('project_id', $this->record->id);
             })
             ->pluck('name', 'id')
@@ -136,7 +138,9 @@ class ProjectReports extends Page implements HasTable
 
         $combined = $expenses->unionAll($payments);
 
+        // Inner queries already exclude soft-deleted rows; the outer query reads from an alias with no deleted_at
         return Expense::query()
+            ->withoutGlobalScopes()
             ->from(DB::raw("({$combined->toSql()}) as combined"))
             ->mergeBindings($combined->getQuery())
             ->orderBy('date', 'asc')
@@ -237,18 +241,37 @@ class ProjectReports extends Page implements HasTable
                 ->groupBy('currency.code');
         }
 
+        // Project totals (always include both payments and expenses, regardless of report type / material filter)
+        $applyTotalsFilters = fn($q) => $q
+            ->when($this->data['start_date'] ?? null, fn($q, $date) => $q->where('date', '>=', $date))
+            ->when($this->data['end_date'] ?? null, fn($q, $date) => $q->where('date', '<=', $date))
+            ->when(
+                ($this->data['currency_id'] ?? null) && $this->data['currency_id'] !== 'all',
+                fn($q) => $q->where('currency_id', $this->data['currency_id'])
+            );
+
+        $totalExpensesByCurrency = $applyTotalsFilters($this->record->expenses())
+            ->with('currency')
+            ->get()
+            ->groupBy('currency.code');
+
+        $totalPaymentsByCurrency = $applyTotalsFilters($this->record->payments())
+            ->with('currency')
+            ->get()
+            ->groupBy('currency.code');
+
         // Calculate totals for each currency
         $currencySummaries = [];
 
         // Get all unique currency codes from both collections
         $allCurrencies = collect()
-            ->merge($expensesByCurrency->keys())
-            ->merge($paymentsByCurrency->keys())
+            ->merge($totalExpensesByCurrency->keys())
+            ->merge($totalPaymentsByCurrency->keys())
             ->unique();
 
         foreach ($allCurrencies as $currencyCode) {
-            $expenses = $expensesByCurrency->get($currencyCode, collect());
-            $payments = $paymentsByCurrency->get($currencyCode, collect());
+            $expenses = $totalExpensesByCurrency->get($currencyCode, collect());
+            $payments = $totalPaymentsByCurrency->get($currencyCode, collect());
 
             $currencySummaries[$currencyCode] = [
                 'expenses' => $expenses->sum('amount'),
@@ -278,9 +301,9 @@ class ProjectReports extends Page implements HasTable
 
         return [
             'by_currency' => $currencySummaries,
-            'total_expenses' => $expensesByCurrency->flatten()->sum('amount'),
-            'total_payments' => $paymentsByCurrency->flatten()->sum('amount'),
-            'total_profit' => $paymentsByCurrency->flatten()->sum('amount') - $expensesByCurrency->flatten()->sum('amount'),
+            'total_expenses' => $totalExpensesByCurrency->flatten()->sum('amount'),
+            'total_payments' => $totalPaymentsByCurrency->flatten()->sum('amount'),
+            'total_profit' => $totalPaymentsByCurrency->flatten()->sum('amount') - $totalExpensesByCurrency->flatten()->sum('amount'),
             'report_type' => $reportType,
             'materials_summary' => $materialsSummary,
         ];

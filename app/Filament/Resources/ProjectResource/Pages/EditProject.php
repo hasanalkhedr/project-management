@@ -13,7 +13,8 @@ class EditProject extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\DeleteAction::make(),
+            Actions\DeleteAction::make()
+                ->before(fn (Actions\DeleteAction $action) => ProjectResource::preventDeletingWithFinancialRecords($this->record, $action)),
         ];
     }
     protected function getRedirectUrl(): string

@@ -2,11 +2,20 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ExpenseMaterial extends Model
 {
+    public const ACTIVE_EXPENSE_SCOPE = 'active_expense';
+
+    protected static function booted(): void
+    {
+        // Line items of a soft-deleted expense must never be counted in any materials query
+        static::addGlobalScope(self::ACTIVE_EXPENSE_SCOPE, fn (Builder $query) => $query->whereHas('expense'));
+    }
+
     protected static ?string $modelLabel = 'مادة';
     protected static ?string $pluralModelLabel = 'المواد';
 

@@ -36,6 +36,7 @@ class ProfitResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
+            ->withoutGlobalScopes([SoftDeletingScope::class])
             ->when(
                 request()->has('project_id'),
                 fn($query) => $query->where('project_id', request('project_id'))
@@ -106,13 +107,18 @@ class ProfitResource extends Resource
                 Tables\Filters\SelectFilter::make('currency')
                     ->translateLabel()
                     ->relationship('currency', 'name'),
+                Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\RestoreAction::make(),
+                Tables\Actions\ForceDeleteAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\RestoreBulkAction::make(),
+                    Tables\Actions\ForceDeleteBulkAction::make(),
                 ]),
             ]);
     }

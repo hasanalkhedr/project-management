@@ -110,7 +110,8 @@ class ProjectResource extends Resource
             ->actions([
                 Tables\Actions\ViewAction::make()->label('')->tooltip(__('View')),
                 Tables\Actions\EditAction::make()->label('')->tooltip(__('Edit')),
-                Tables\Actions\DeleteAction::make()->label('')->tooltip(__('Delete')),
+                Tables\Actions\DeleteAction::make()->label('')->tooltip(__('Delete'))
+                    ->before(fn (Project $record, Tables\Actions\DeleteAction $action) => static::preventDeletingWithFinancialRecords($record, $action)),
                 Tables\Actions\Action::make('reports')  // Note: Tables\Actions\Action
                     ->translateLabel()
                     ->color('success')
@@ -124,9 +125,39 @@ class ProjectResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->action(function (Collection $records) {
+                            $blocked = $records->filter(fn (Project $record) => $record->hasFinancialRecords());
+                            $records->diff($blocked)->each->delete();
+
+                            if ($blocked->isNotEmpty()) {
+                                \Filament\Notifications\Notification::make()
+                                    ->warning()
+                                    ->title(__('لا يمكن الحذف'))
+                                    ->body(__('لم يتم حذف المشاريع التالية لوجود حركات مالية مرتبطة بها: ') . $blocked->pluck('name')->implode('، '))
+                                    ->send();
+                            }
+                        }),
                 ]),
             ]);
+    }
+
+    /**
+     * Cancel a delete action when the project has expenses, payments or profits.
+     */
+    public static function preventDeletingWithFinancialRecords(Project $record, $action): void
+    {
+        if (! $record->hasFinancialRecords()) {
+            return;
+        }
+
+        \Filament\Notifications\Notification::make()
+            ->warning()
+            ->title(__('لا يمكن الحذف'))
+            ->body(__('لا يمكن حذف هذا المشروع, يوجد حركات مالية مرتبطة به'))
+            ->send();
+
+        $action->cancel();
     }
     public static function infolist(Infolist $infolist): Infolist
     {

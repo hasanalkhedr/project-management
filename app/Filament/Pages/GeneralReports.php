@@ -45,11 +45,13 @@ class GeneralReports extends Page
         $currencyOptions = \App\Models\Currency::query()
             ->whereIn('id', function ($query) {
                 $query->select('currency_id')
-                    ->from('expenses');
+                    ->from('expenses')
+                    ->whereNull('deleted_at');
             })
             ->orWhereIn('id', function ($query) {
                 $query->select('currency_id')
-                    ->from('payments');
+                    ->from('payments')
+                    ->whereNull('deleted_at');
             })
             ->pluck('name', 'id')
             ->prepend(__('All Currencies'), 'all');

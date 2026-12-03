@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Expense extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
     protected $fillable = [
         'project_id',
         'currency_id',
@@ -42,6 +43,7 @@ class Expense extends Model
 
     public function materials()
     {
-        return $this->hasMany(ExpenseMaterial::class);
+        // Accessed through a specific expense, so it must also work for trashed expenses (view/restore)
+        return $this->hasMany(ExpenseMaterial::class)->withoutGlobalScope(ExpenseMaterial::ACTIVE_EXPENSE_SCOPE);
     }
 }

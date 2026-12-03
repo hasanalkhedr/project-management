@@ -14,7 +14,8 @@ class ViewProject extends ViewRecord
     {
         return [
             Actions\EditAction::make(),
-            Actions\DeleteAction::make(),
+            Actions\DeleteAction::make()
+                ->before(fn (Actions\DeleteAction $action) => ProjectResource::preventDeletingWithFinancialRecords($this->record, $action)),
 
             // // Add Expense Action
             // Actions\Action::make('addExpense')

@@ -50,7 +50,8 @@ class ProfitReport extends Page implements HasTable
         $currencyOptions = Currency::query()
             ->whereIn('id', function ($query) {
                 $query->select('currency_id')
-                    ->from('profits');
+                    ->from('profits')
+                    ->whereNull('deleted_at');
             })
             ->pluck('name', 'id')
             ->prepend(__('All Currencies'), 'all');
@@ -58,7 +59,8 @@ class ProfitReport extends Page implements HasTable
         $projectOptions = Project::query()
             ->whereIn('id', function ($query) {
                 $query->select('project_id')
-                    ->from('profits');
+                    ->from('profits')
+                    ->whereNull('deleted_at');
             })
             ->pluck('name', 'id')
             ->prepend(__('All Projects'), 'all');

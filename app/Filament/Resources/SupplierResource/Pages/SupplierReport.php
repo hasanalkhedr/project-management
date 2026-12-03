@@ -54,6 +54,7 @@ class SupplierReport extends Page implements HasTable
             ->whereIn('id', function ($query) {
                 $query->select('currency_id')
                     ->from('expenses')
+                    ->whereNull('deleted_at')
                     ->where('supplier_id', $this->record->id);
             })
             ->pluck('name', 'id')
@@ -63,6 +64,7 @@ class SupplierReport extends Page implements HasTable
             ->whereIn('id', function ($query) {
                 $query->select('project_id')
                     ->from('expenses')
+                    ->whereNull('deleted_at')
                     ->where('supplier_id', $this->record->id);
             })
             ->pluck('name', 'id')

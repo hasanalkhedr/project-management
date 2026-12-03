@@ -49,7 +49,8 @@ class TransactionReport extends Page implements HasTable
         $currencyOptions = Currency::query()
             ->whereIn('id', function ($query) {
                 $query->select('currency_id')
-                    ->from('transactions');
+                    ->from('transactions')
+                    ->whereNull('deleted_at');
             })
             ->pluck('name', 'id')
             ->prepend(__('All Currencies'), 'all');

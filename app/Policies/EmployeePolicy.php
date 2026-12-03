@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\User;
+use App\Models\Employee as LocalEmployee;
 use App\Models\Vitahr\Employee;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
@@ -21,7 +22,7 @@ class EmployeePolicy
     /**
      * Determine whether the user can view the model.
      */
-    public function view(User $user, Employee $employee): bool
+    public function view(User $user, Employee|LocalEmployee $employee): bool
     {
         return $user->can('view_employee');
     }
@@ -37,7 +38,7 @@ class EmployeePolicy
     /**
      * Determine whether the user can update the model.
      */
-    public function update(User $user, Employee $employee): bool
+    public function update(User $user, Employee|LocalEmployee $employee): bool
     {
         return $user->can('update_employee');
     }
@@ -45,7 +46,7 @@ class EmployeePolicy
     /**
      * Determine whether the user can delete the model.
      */
-    public function delete(User $user, Employee $employee): bool
+    public function delete(User $user, Employee|LocalEmployee $employee): bool
     {
         return $user->can('delete_employee');
     }
@@ -61,7 +62,7 @@ class EmployeePolicy
     /**
      * Determine whether the user can permanently delete.
      */
-    public function forceDelete(User $user, Employee $employee): bool
+    public function forceDelete(User $user, Employee|LocalEmployee $employee): bool
     {
         return $user->can('force_delete_employee');
     }
@@ -77,7 +78,7 @@ class EmployeePolicy
     /**
      * Determine whether the user can restore.
      */
-    public function restore(User $user, Employee $employee): bool
+    public function restore(User $user, Employee|LocalEmployee $employee): bool
     {
         return $user->can('restore_employee');
     }
@@ -93,7 +94,7 @@ class EmployeePolicy
     /**
      * Determine whether the user can replicate.
      */
-    public function replicate(User $user, Employee $employee): bool
+    public function replicate(User $user, Employee|LocalEmployee $employee): bool
     {
         return $user->can('replicate_employee');
     }

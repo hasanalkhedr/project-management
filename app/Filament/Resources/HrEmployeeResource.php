@@ -227,7 +227,19 @@ class HrEmployeeResource extends Resource
                     ->schema([
                         Forms\Components\Select::make('vitahr_employee_id')
                             ->label('ربط بموظف نظام الحضور')
-                            ->relationship('vitahrEmployee', 'emp_name')
+                            ->relationship(
+                                'vitahrEmployee',
+                                'emp_name',
+                                // Hide Vitahr employees already linked to another local employee (cross-DB, so pluck first)
+                                fn (Builder $query, ?Employee $record) => $query->whereNotIn(
+                                    'id',
+                                    Employee::withTrashed()
+                                        ->whereNotNull('vitahr_employee_id')
+                                        ->when($record, fn ($q) => $q->whereKeyNot($record->getKey()))
+                                        ->pluck('vitahr_employee_id')
+                                )
+                            )
+                            ->unique(ignoreRecord: true)
                             ->searchable()
                             ->preload()
                             ->nullable()
